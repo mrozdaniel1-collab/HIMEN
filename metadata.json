@@ -1,0 +1,6 @@
+{
+  "name": "HIMEN: Potęga Suzafonu",
+  "description": "Komiczna retro platformówka rytmiczna z pixel artem i lokalnym trybem co-op. Graj Himenem na suzafonie lub innymi muzykami dętymi, trafiaj w rytm i wysokość dźwięku, walcz z armią muzyków i pokonuj szalonych bossów.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
