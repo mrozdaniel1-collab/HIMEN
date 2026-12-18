@@ -1,4 +1,4 @@
-import { LevelDef } from './types';
+import type { LevelDef } from './types.ts';
 
 export const LEVELS: LevelDef[] = [
   // =========================================================================

@@ -1,32 +1,39 @@
-import express, { Request, Response } from 'express';
+import express from 'express';
+import type { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { LEVELS } from './src/game/levels.ts';
 import {
-  AudioUpgrades,
   BOSSES,
   BRASS_PALETTES,
-  BrassFinishId,
   DEFAULT_SAVE,
   HAT_OPTIONS,
-  HatId,
   HEROES,
+  OUTFIT_PALETTES,
+  UPGRADE_CATALOG,
+} from './src/game/types.ts';
+import type {
+  AudioUpgrades,
+  BrassFinishId,
+  HatId,
   HeroAppearance,
   HeroId,
-  OUTFIT_PALETTES,
   OutfitId,
   PlayerSaveData,
-  UPGRADE_CATALOG,
 } from './src/game/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const IS_PROD = process.env.NODE_ENV === 'production';
+const DIST_DIR = path.resolve(__dirname, 'dist');
+const IS_PROD =
+  process.env.NODE_ENV === 'production' ||
+  (Boolean(process.env.K_SERVICE) && fs.existsSync(path.resolve(DIST_DIR, 'index.html')));
 
-const DATA_DIR = path.resolve(__dirname, 'data');
+const DATA_DIR =
+  process.env.DATA_DIR || (IS_PROD ? '/tmp/himen-data' : path.resolve(__dirname, 'data'));
 const STORE_PATH = path.resolve(DATA_DIR, 'game-store.json');
 
 const PLAYER_ID_RE = /^[a-zA-Z0-9_-]{3,48}$/;
@@ -437,10 +444,9 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(DIST_DIR));
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distDir, 'index.html'));
+      res.sendFile(path.resolve(DIST_DIR, 'index.html'));
     });
   }
 

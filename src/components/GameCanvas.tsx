@@ -152,6 +152,60 @@ export function GameCanvas({
     });
   }, []);
 
+  const dpadPointerIdRef = useRef<number | null>(null);
+
+  const updateDpadFromClientX = useCallback(
+    (el: HTMLElement, clientX: number) => {
+      const rect = el.getBoundingClientRect();
+      const mid = rect.left + rect.width / 2;
+      const goLeft = clientX < mid;
+      setVirtualInput('KeyA', goLeft);
+      setVirtualInput('KeyD', !goLeft);
+    },
+    [setVirtualInput]
+  );
+
+  const bindDpadPad = useCallback(
+    () => ({
+      onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        dpadPointerIdRef.current = e.pointerId;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore capture errors
+        }
+        updateDpadFromClientX(e.currentTarget, e.clientX);
+      },
+      onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+        if (dpadPointerIdRef.current !== e.pointerId) return;
+        e.preventDefault();
+        updateDpadFromClientX(e.currentTarget, e.clientX);
+      },
+      onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+        if (dpadPointerIdRef.current !== e.pointerId) return;
+        e.preventDefault();
+        dpadPointerIdRef.current = null;
+        setVirtualInput('KeyA', false);
+        setVirtualInput('KeyD', false);
+      },
+      onPointerCancel: (e: React.PointerEvent<HTMLDivElement>) => {
+        if (dpadPointerIdRef.current !== e.pointerId) return;
+        e.preventDefault();
+        dpadPointerIdRef.current = null;
+        setVirtualInput('KeyA', false);
+        setVirtualInput('KeyD', false);
+      },
+      onLostPointerCapture: () => {
+        dpadPointerIdRef.current = null;
+        setVirtualInput('KeyA', false);
+        setVirtualInput('KeyD', false);
+      },
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    }),
+    [setVirtualInput, updateDpadFromClientX]
+  );
+
   const bindTouchButton = useCallback(
     (code: string) => ({
       onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -397,19 +451,19 @@ export function GameCanvas({
           </div>
         )}
 
-        {/* Landscape Phone Overlay Controls (transparent ergonomic corners over stage!) */}
+        {/* Landscape Phone Overlay Controls (large ergonomic thumb corners over stage!) */}
         {showTouchControls && isCompactLandscape && !hud?.paused && (
-          <div className="absolute inset-x-2 bottom-2 flex items-end justify-between pointer-events-none">
-            {/* Left Overlay Cluster: D-pad + Pitch */}
-            <div className="flex flex-col gap-1.5 pointer-events-auto">
+          <div className="absolute inset-x-3 bottom-2.5 flex items-end justify-between pointer-events-none">
+            {/* Left Overlay Cluster: Pitch + Big Slide D-Pad */}
+            <div className="flex flex-col gap-2 pointer-events-auto">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   {...bindTouchButton('KeyQ')}
-                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold backdrop-blur-xs touch-pad ${
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold backdrop-blur-xs touch-pad ${
                     activeButtons.KeyQ
                       ? 'bg-amber-400 text-slate-950 border-amber-200'
-                      : 'bg-[#120e24]/80 border-[#4b427d] text-slate-200'
+                      : 'bg-[#120e24]/80 border-[#4b427d] text-slate-100'
                   }`}
                 >
                   TON −
@@ -417,10 +471,10 @@ export function GameCanvas({
                 <button
                   type="button"
                   {...bindTouchButton('KeyR')}
-                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold backdrop-blur-xs touch-pad ${
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold backdrop-blur-xs touch-pad ${
                     activeButtons.KeyR
                       ? 'bg-emerald-400 text-slate-950 border-emerald-200'
-                      : 'bg-[#120e24]/80 border-[#4b427d] text-emerald-300'
+                      : 'bg-[#120e24]/80 border-emerald-500/60 text-emerald-300'
                   }`}
                 >
                   STRÓJ
@@ -428,86 +482,89 @@ export function GameCanvas({
                 <button
                   type="button"
                   {...bindTouchButton('KeyE')}
-                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold backdrop-blur-xs touch-pad ${
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold backdrop-blur-xs touch-pad ${
                     activeButtons.KeyE
                       ? 'bg-amber-400 text-slate-950 border-amber-200'
-                      : 'bg-[#120e24]/80 border-[#4b427d] text-slate-200'
+                      : 'bg-[#120e24]/80 border-[#4b427d] text-slate-100'
                   }`}
                 >
                   TON +
                 </button>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label="W lewo"
-                  {...bindTouchButton('KeyA')}
-                  className={`w-14 h-12 rounded-xl border-2 flex items-center justify-center backdrop-blur-xs touch-pad ${
+              <div
+                {...bindDpadPad()}
+                className="flex items-center gap-2 touch-pad"
+                role="group"
+                aria-label="Kierunek ruchu"
+              >
+                <div
+                  className={`w-[88px] h-[72px] rounded-2xl border-2 flex items-center justify-center backdrop-blur-xs transition-transform ${
                     activeButtons.KeyA
                       ? 'bg-amber-400/90 border-amber-200 text-slate-950 scale-95'
                       : 'bg-[#151129]/75 border-[#4b427d] text-white'
                   }`}
                 >
-                  <ArrowLeft className="w-6 h-6" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="W prawo"
-                  {...bindTouchButton('KeyD')}
-                  className={`w-14 h-12 rounded-xl border-2 flex items-center justify-center backdrop-blur-xs touch-pad ${
+                  <ArrowLeft className="w-9 h-9" />
+                </div>
+                <div
+                  className={`w-[88px] h-[72px] rounded-2xl border-2 flex items-center justify-center backdrop-blur-xs transition-transform ${
                     activeButtons.KeyD
                       ? 'bg-amber-400/90 border-amber-200 text-slate-950 scale-95'
                       : 'bg-[#151129]/75 border-[#4b427d] text-white'
                   }`}
                 >
-                  <ArrowRight className="w-6 h-6" />
-                </button>
+                  <ArrowRight className="w-9 h-9" />
+                </div>
               </div>
             </div>
 
-            {/* Right Overlay Cluster: Super, Attack, Jump */}
-            <div className="flex items-end gap-2 pointer-events-auto">
+            {/* Right Overlay Cluster: Super bar stacked above huge Attack & Jump pads */}
+            <div className="flex flex-col items-end gap-2 pointer-events-auto">
               <button
                 type="button"
                 aria-label={superLabel}
                 {...bindTouchButton('KeyG')}
-                className={`h-12 px-3 rounded-xl border-2 flex flex-col items-center justify-center backdrop-blur-xs touch-pad ${
+                className={`w-[184px] h-11 rounded-xl border-2 flex items-center justify-center gap-1.5 backdrop-blur-xs touch-pad ${
                   p1SuperReady
                     ? activeButtons.KeyG
                       ? 'bg-amber-300 border-white text-slate-950 scale-95'
-                      : 'bg-amber-500/90 border-amber-200 text-slate-950 shadow-lg shadow-amber-500/30'
-                    : 'bg-[#151129]/65 border-[#383063] text-slate-400'
+                      : 'bg-gradient-to-r from-amber-400 to-orange-500 border-amber-200 text-slate-950 shadow-lg shadow-amber-500/35'
+                    : 'bg-[#151129]/75 border-[#383063] text-slate-300'
                 }`}
               >
                 <Flame className="w-4 h-4" />
-                <span className="font-pixel text-[9px] leading-none mt-0.5">{superLabel}</span>
+                <span className="font-pixel text-xs tracking-wide">
+                  {p1SuperReady ? `${superLabel}!` : `${superLabel} ${Math.floor(p1Hud?.energy ?? 0)}%`}
+                </span>
               </button>
-              <button
-                type="button"
-                aria-label="Atak dźwiękowy"
-                {...bindTouchButton('KeyF')}
-                className={`w-16 h-14 rounded-xl border-2 flex flex-col items-center justify-center backdrop-blur-xs touch-pad ${
-                  activeButtons.KeyF
-                    ? 'bg-amber-400 border-amber-100 text-slate-950 scale-95'
-                    : 'bg-amber-500/85 border-amber-300 text-slate-950'
-                }`}
-              >
-                <Music className="w-5 h-5" />
-                <span className="font-pixel text-[10px] leading-none mt-0.5">ATAK</span>
-              </button>
-              <button
-                type="button"
-                aria-label="Skok"
-                {...bindTouchButton('KeyW')}
-                className={`w-14 h-14 rounded-xl border-2 flex flex-col items-center justify-center backdrop-blur-xs touch-pad ${
-                  activeButtons.KeyW
-                    ? 'bg-sky-300 border-white text-slate-950 scale-95'
-                    : 'bg-sky-500/85 border-sky-300 text-slate-950'
-                }`}
-              >
-                <ArrowUp className="w-5 h-5" />
-                <span className="font-pixel text-[10px] leading-none mt-0.5">SKOK</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Atak dźwiękowy"
+                  {...bindTouchButton('KeyF')}
+                  className={`w-[88px] h-[76px] rounded-2xl border-2 flex flex-col items-center justify-center backdrop-blur-xs touch-pad ${
+                    activeButtons.KeyF
+                      ? 'bg-amber-300 border-white text-slate-950 scale-95'
+                      : 'bg-amber-500/88 border-amber-200 text-slate-950'
+                  }`}
+                >
+                  <Music className="w-7 h-7" />
+                  <span className="font-pixel text-xs leading-none mt-1">ATAK</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Skok"
+                  {...bindTouchButton('KeyW')}
+                  className={`w-[88px] h-[76px] rounded-2xl border-2 flex flex-col items-center justify-center backdrop-blur-xs touch-pad ${
+                    activeButtons.KeyW
+                      ? 'bg-sky-300 border-white text-slate-950 scale-95'
+                      : 'bg-sky-400/88 border-sky-200 text-slate-950'
+                  }`}
+                >
+                  <ArrowUp className="w-7 h-7" />
+                  <span className="font-pixel text-xs leading-none mt-1">SKOK</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -615,26 +672,19 @@ export function GameCanvas({
         )}
       </div>
 
-      {/* Dedicated Portrait / Tablet Mobile Arcade Gamepad Deck */}
+      {/* Dedicated Portrait / Tablet Mobile Arcade Gamepad Deck (XL Thumb Ergonomics) */}
       {showTouchControls && !isCompactLandscape && (
-        <div className="w-full max-w-[1100px] mt-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-[#251f42] touch-pad">
-          {/* Pitch / Harmony Strip */}
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-slate-400">Twój ton:</span>
-              <span className="font-pixel text-sm font-bold" style={{ color: p1PitchInfo.color }}>
-                {p1PitchInfo.short}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
+        <div className="w-full max-w-[1100px] mt-2 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[#251f42] space-y-3 touch-pad">
+          {/* Row 1: Pitch Controls (Left) + Full-Width Super / Farfolenie Button (Right) */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
                 {...bindTouchButton('KeyQ')}
-                className={`px-3 py-2 rounded-lg border text-xs font-bold touch-pad ${
+                className={`h-12 rounded-xl border-2 text-xs font-bold touch-pad ${
                   activeButtons.KeyQ
                     ? 'bg-amber-400 text-slate-950 border-amber-200'
-                    : 'bg-[#191533] border-[#3a3266] text-slate-200'
+                    : 'bg-[#191533] border-[#3a3266] text-slate-100'
                 }`}
               >
                 TON −
@@ -642,106 +692,115 @@ export function GameCanvas({
               <button
                 type="button"
                 {...bindTouchButton('KeyR')}
-                className={`px-3 py-2 rounded-lg border text-xs font-bold touch-pad ${
+                className={`h-12 rounded-xl border-2 text-xs font-bold touch-pad ${
                   activeButtons.KeyR
                     ? 'bg-emerald-400 text-slate-950 border-emerald-200'
-                    : 'bg-[#14262b] border-emerald-500/50 text-emerald-300'
+                    : 'bg-[#14262b] border-emerald-500/60 text-emerald-300'
                 }`}
               >
-                STRÓJ DO NUTY
+                STRÓJ
               </button>
               <button
                 type="button"
                 {...bindTouchButton('KeyE')}
-                className={`px-3 py-2 rounded-lg border text-xs font-bold touch-pad ${
+                className={`h-12 rounded-xl border-2 text-xs font-bold touch-pad ${
                   activeButtons.KeyE
                     ? 'bg-amber-400 text-slate-950 border-amber-200'
-                    : 'bg-[#191533] border-[#3a3266] text-slate-200'
+                    : 'bg-[#191533] border-[#3a3266] text-slate-100'
                 }`}
               >
                 TON +
               </button>
             </div>
+
+            <button
+              type="button"
+              aria-label={superLabel}
+              {...bindTouchButton('KeyG')}
+              className={`h-12 rounded-xl border-2 flex items-center justify-center gap-2 arcade-btn touch-pad ${
+                p1SuperReady
+                  ? activeButtons.KeyG
+                    ? 'bg-amber-300 border-white text-slate-950 translate-y-0.5'
+                    : 'bg-gradient-to-r from-amber-400 to-orange-500 border-amber-200 text-slate-950 shadow-lg shadow-amber-500/30'
+                  : 'bg-[#17132c] border-[#312954] text-slate-300'
+              }`}
+            >
+              <Zap className="w-5 h-5" />
+              <span className="font-pixel text-sm tracking-wide">
+                {p1SuperReady ? `${superLabel}!!` : `${superLabel} (${Math.floor(p1Hud?.energy ?? 0)}%)`}
+              </span>
+            </button>
           </div>
 
-          {/* Main Left/Right Thumb Controls */}
-          <div className="flex items-center justify-between gap-3">
-            {/* Left Thumb: Movement D-Pad */}
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                aria-label="Ruch w lewo"
-                {...bindTouchButton('KeyA')}
-                className={`w-16 h-16 sm:w-20 sm:h-16 rounded-2xl border-2 flex items-center justify-center arcade-btn touch-pad ${
+          {/* Row 2: Giant Full-Width Left/Right D-Pad + Huge Attack & Jump Thumb Pads */}
+          <div className="grid grid-cols-2 gap-3">
+            {/* Left Half: Giant Slide-Capable Movement Pads */}
+            <div
+              {...bindDpadPad()}
+              className="grid grid-cols-2 gap-2.5 touch-pad"
+              role="group"
+              aria-label="Kierunek ruchu"
+            >
+              <div
+                className={`h-24 sm:h-24 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn transition-transform ${
                   activeButtons.KeyA
-                    ? 'bg-amber-400 border-amber-200 text-slate-950 translate-y-0.5'
-                    : 'bg-[#1b1636] border-[#423873] text-white'
+                    ? 'bg-amber-400 border-amber-100 text-slate-950 translate-y-0.5'
+                    : 'bg-[#1c1738] border-[#4b4082] text-white'
                 }`}
               >
-                <ArrowLeft className="w-8 h-8" />
-              </button>
-              <button
-                type="button"
-                aria-label="Ruch w prawo"
-                {...bindTouchButton('KeyD')}
-                className={`w-16 h-16 sm:w-20 sm:h-16 rounded-2xl border-2 flex items-center justify-center arcade-btn touch-pad ${
+                <ArrowLeft className="w-10 h-10" />
+                <span className="font-pixel text-xs mt-0.5">LEWO</span>
+              </div>
+              <div
+                className={`h-24 sm:h-24 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn transition-transform ${
                   activeButtons.KeyD
-                    ? 'bg-amber-400 border-amber-200 text-slate-950 translate-y-0.5'
-                    : 'bg-[#1b1636] border-[#423873] text-white'
+                    ? 'bg-amber-400 border-amber-100 text-slate-950 translate-y-0.5'
+                    : 'bg-[#1c1738] border-[#4b4082] text-white'
                 }`}
               >
-                <ArrowRight className="w-8 h-8" />
-              </button>
+                <ArrowRight className="w-10 h-10" />
+                <span className="font-pixel text-xs mt-0.5">PRAWO</span>
+              </div>
             </div>
 
-            {/* Right Thumb: Super + Attack + Jump */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label={superLabel}
-                {...bindTouchButton('KeyG')}
-                className={`h-16 px-3 sm:px-4 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn touch-pad ${
-                  p1SuperReady
-                    ? activeButtons.KeyG
-                      ? 'bg-amber-300 border-white text-slate-950 translate-y-0.5'
-                      : 'bg-gradient-to-b from-amber-400 to-orange-500 border-amber-200 text-slate-950 shadow-lg shadow-amber-500/25'
-                    : 'bg-[#17132c] border-[#312954] text-slate-400'
-                }`}
-              >
-                <Zap className="w-5 h-5" />
-                <span className="font-pixel text-[10px] sm:text-xs leading-none mt-1">
-                  {p1SuperReady ? superLabel : `${Math.floor(p1Hud?.energy ?? 0)}%`}
-                </span>
-              </button>
-
+            {/* Right Half: Giant Attack & Jump Action Pads */}
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 aria-label="Atak falą dźwiękową"
                 {...bindTouchButton('KeyF')}
-                className={`w-16 h-16 sm:w-20 sm:h-16 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn touch-pad ${
+                className={`h-24 sm:h-24 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn touch-pad ${
                   activeButtons.KeyF
                     ? 'bg-amber-300 border-white text-slate-950 translate-y-0.5'
-                    : 'bg-amber-500 border-amber-300 text-slate-950'
+                    : 'bg-amber-500 border-amber-200 text-slate-950'
                 }`}
               >
-                <Music className="w-6 h-6" />
-                <span className="font-pixel text-xs leading-none mt-1">ATAK</span>
+                <Music className="w-9 h-9" />
+                <span className="font-pixel text-sm leading-none mt-1">ATAK</span>
               </button>
 
               <button
                 type="button"
                 aria-label="Skok"
                 {...bindTouchButton('KeyW')}
-                className={`w-16 h-16 sm:w-20 sm:h-16 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn touch-pad ${
+                className={`h-24 sm:h-24 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn touch-pad ${
                   activeButtons.KeyW
                     ? 'bg-sky-300 border-white text-slate-950 translate-y-0.5'
                     : 'bg-sky-400 border-sky-200 text-slate-950'
                 }`}
               >
-                <ArrowUp className="w-6 h-6" />
-                <span className="font-pixel text-xs leading-none mt-1">SKOK</span>
+                <ArrowUp className="w-9 h-9" />
+                <span className="font-pixel text-sm leading-none mt-1">SKOK</span>
               </button>
             </div>
+          </div>
+
+          {/* Current Pitch Readout Hint */}
+          <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
+            <span>Aktywny ton:</span>
+            <span className="font-pixel text-sm font-bold" style={{ color: p1PitchInfo.color }}>
+              {p1PitchInfo.full}
+            </span>
           </div>
         </div>
       )}
