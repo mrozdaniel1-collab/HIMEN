@@ -11,6 +11,11 @@ interface HeroPreviewProps {
   blowing?: boolean;
 }
 
+function getPreviewDensity(): number {
+  if (typeof window === 'undefined') return 2;
+  return window.innerWidth < 768 ? 2 : 4;
+}
+
 export function CharacterPreview({
   heroId,
   appearance,
@@ -20,6 +25,7 @@ export function CharacterPreview({
   blowing = false,
 }: HeroPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const density = getPreviewDensity();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -34,9 +40,8 @@ export function CharacterPreview({
     const draw = (now: number) => {
       const t = (now - start) / 1000;
       ctx.save();
-      ctx.clearRect(0, 0, width * 4, height * 4);
-      // 4x width * 4x height = 16x base pixel density (4x more pixels than previous 2x)
-      ctx.scale(4, 4);
+      ctx.clearRect(0, 0, width * density, height * density);
+      ctx.scale(density, density);
 
       ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
       ctx.fillRect(16, height - 22, width - 32, 8);
@@ -56,13 +61,13 @@ export function CharacterPreview({
 
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [heroId, appearance, width, height, scale, blowing]);
+  }, [heroId, appearance, width, height, scale, blowing, density]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={width * 4}
-      height={height * 4}
+      width={width * density}
+      height={height * density}
       style={{ width, height }}
       className="pixel-canvas block mx-auto"
     />
@@ -77,6 +82,7 @@ interface BossPreviewProps {
 
 export function BossPreview({ bossId, width = 140, height = 140 }: BossPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const density = getPreviewDensity();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -92,8 +98,8 @@ export function BossPreview({ bossId, width = 140, height = 140 }: BossPreviewPr
       const t = (now - start) / 1000;
       const bossScale = bossId === 'wojki' ? 0.46 : 0.68;
       ctx.save();
-      ctx.clearRect(0, 0, width * 4, height * 4);
-      ctx.scale(4, 4);
+      ctx.clearRect(0, 0, width * density, height * density);
+      ctx.scale(density, density);
       ctx.scale(bossScale, bossScale);
       drawBossPixelSprite(ctx, width / (2 * bossScale), (height - 8) / bossScale, bossId, {
         facing: -1,
@@ -110,13 +116,13 @@ export function BossPreview({ bossId, width = 140, height = 140 }: BossPreviewPr
 
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [bossId, width, height]);
+  }, [bossId, width, height, density]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={width * 4}
-      height={height * 4}
+      width={width * density}
+      height={height * density}
       style={{ width, height }}
       className="pixel-canvas block mx-auto"
     />

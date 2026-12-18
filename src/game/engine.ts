@@ -238,6 +238,8 @@ export class GameEngine {
 
   private keys = new Set<string>();
   private justPressed = new Set<string>();
+  private virtualKeys = new Set<string>();
+  private renderScale = PIXEL_DENSITY;
   private nextEnemyId = 1;
 
   private score = 0;
@@ -253,6 +255,7 @@ export class GameEngine {
     if (!context) throw new Error('Canvas 2D context unavailable');
     this.ctx = context;
     this.ctx.imageSmoothingEnabled = false;
+    this.renderScale = Math.max(1, canvas.width / WORLD_W);
     this.cfg = cfg;
     this.level = LEVELS[Math.min(LEVELS.length - 1, Math.max(0, cfg.levelIndex))];
 
@@ -480,11 +483,46 @@ export class GameEngine {
   public togglePause(): void {
     if (this.finished) return;
     this.paused = !this.paused;
+    if (this.paused) {
+      this.clearVirtualKeys();
+    }
     this.emitHud();
   }
 
   public isPaused(): boolean {
     return this.paused;
+  }
+
+  public setResolutionScale(scale: number): void {
+    const clamped = Math.max(1, Math.min(PIXEL_DENSITY, scale));
+    if (Math.abs(clamped - this.renderScale) < 0.01 && this.canvas.width === Math.round(WORLD_W * clamped)) {
+      return;
+    }
+    this.renderScale = clamped;
+    this.canvas.width = Math.round(WORLD_W * clamped);
+    this.canvas.height = Math.round(WORLD_H * clamped);
+    this.ctx.imageSmoothingEnabled = false;
+  }
+
+  public setVirtualKey(code: string, pressed: boolean): void {
+    if (pressed) {
+      audioEngine.unlock();
+      if (!this.keys.has(code)) {
+        this.justPressed.add(code);
+      }
+      this.keys.add(code);
+      this.virtualKeys.add(code);
+    } else {
+      this.keys.delete(code);
+      this.virtualKeys.delete(code);
+    }
+  }
+
+  public clearVirtualKeys(): void {
+    for (const code of this.virtualKeys) {
+      this.keys.delete(code);
+    }
+    this.virtualKeys.clear();
   }
 
   private addShake(mag: number, dur: number): void {
@@ -2083,7 +2121,7 @@ export class GameEngine {
     const beatPulse = 1 - Math.min(1, beat.beatPhase * 2.4);
 
     ctx.save();
-    ctx.scale(PIXEL_DENSITY, PIXEL_DENSITY);
+    ctx.scale(this.renderScale, this.renderScale);
 
     if (this.shakeTimer > 0) {
       const ox = (Math.random() - 0.5) * this.shakeMag * 2;

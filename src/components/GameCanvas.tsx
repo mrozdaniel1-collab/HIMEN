@@ -1,7 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, Volume2, VolumeX, LogOut } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Flame,
+  Gamepad2,
+  LogOut,
+  Music,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
 import { audioEngine } from '../game/audio';
-import { CANVAS_H, CANVAS_W, GameEngine } from '../game/engine';
+import { GameEngine, WORLD_H, WORLD_W } from '../game/engine';
 import {
   AudioUpgrades,
   HeroAppearance,
@@ -25,6 +39,28 @@ interface GameCanvasProps {
   onRestartLevel: () => void;
 }
 
+function detectTouchDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    'ontouchstart' in window ||
+    window.innerWidth < 1024
+  );
+}
+
+function computeAdaptiveScale(): number {
+  if (typeof window === 'undefined') return 2;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  // Full 4K (3840x2160) on desktop monitors
+  if (w >= 1024 && h >= 620) return 4;
+  // Crisp Full HD (1920x1080) on tablets & high-DPI smartphones
+  if (w >= 640 || (dpr >= 2 && Math.max(w, h) >= 660)) return 2;
+  // Native-matched 1440x810 or 960x540 for ultra-smooth 60 FPS on compact phones
+  return dpr >= 1.5 ? 1.5 : 1;
+}
+
 export function GameCanvas({
   levelIndex,
   p1Hero,
@@ -42,10 +78,21 @@ export function GameCanvas({
   const engineRef = useRef<GameEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [muted, setMuted] = useState(audioEngine.isMuted());
+  const [showTouchControls, setShowTouchControls] = useState<boolean>(detectTouchDevice);
+  const [isCompactLandscape, setIsCompactLandscape] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerHeight < 520
+  );
+  const [activeButtons, setActiveButtons] = useState<Record<string, boolean>>({});
+
+  const initialScale = computeAdaptiveScale();
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    const scale = computeAdaptiveScale();
+    canvas.width = Math.round(WORLD_W * scale);
+    canvas.height = Math.round(WORLD_H * scale);
 
     const engine = new GameEngine(canvas, {
       levelIndex,
@@ -59,10 +106,29 @@ export function GameCanvas({
       onLevelComplete,
       onGameOver,
     });
+    engine.setResolutionScale(scale);
     engineRef.current = engine;
     engine.start();
 
+    const handleResize = () => {
+      const nextScale = computeAdaptiveScale();
+      engine.setResolutionScale(nextScale);
+      setIsCompactLandscape(window.innerWidth > window.innerHeight && window.innerHeight < 520);
+    };
+
+    const handleBlur = () => {
+      engine.clearVirtualKeys();
+      setActiveButtons({});
+    };
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    window.addEventListener('blur', handleBlur);
+
     return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+      window.removeEventListener('blur', handleBlur);
       engine.destroy();
       engineRef.current = null;
     };
@@ -78,6 +144,41 @@ export function GameCanvas({
     onGameOver,
   ]);
 
+  const setVirtualInput = useCallback((code: string, pressed: boolean) => {
+    engineRef.current?.setVirtualKey(code, pressed);
+    setActiveButtons((prev) => {
+      if (Boolean(prev[code]) === pressed) return prev;
+      return { ...prev, [code]: pressed };
+    });
+  }, []);
+
+  const bindTouchButton = useCallback(
+    (code: string) => ({
+      onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore capture errors on synthetic events
+        }
+        setVirtualInput(code, true);
+      },
+      onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+        setVirtualInput(code, false);
+      },
+      onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+        setVirtualInput(code, false);
+      },
+      onLostPointerCapture: () => {
+        setVirtualInput(code, false);
+      },
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    }),
+    [setVirtualInput]
+  );
+
   const handleToggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -89,17 +190,29 @@ export function GameCanvas({
   };
 
   const targetPitchInfo = hud ? PITCH_LABELS[hud.targetPitch] : PITCH_LABELS.mid;
-  // Compute converging beat indicator positions (0 = center exact beat!)
   const beatPhase = hud?.beatPhase ?? 0;
   const distToBeat = Math.min(beatPhase, 1 - beatPhase);
   const onBeatGlow = distToBeat < 0.16;
 
+  const p1Hud = hud?.players[0];
+  const p1SuperReady = (p1Hud?.energy ?? 0) >= 99.5;
+  const p1PitchInfo = p1Hud ? PITCH_LABELS[p1Hud.pitch] : PITCH_LABELS.low;
+  const superLabel = p1Hud?.heroId === 'himen' ? 'FARFOLENIE' : 'SUPER';
+
   return (
-    <div className="min-h-screen bg-[#090712] text-[#f5f0e6] flex flex-col items-center justify-between p-3 sm:p-4 select-none">
+    <div
+      className={`min-h-[100dvh] bg-[#090712] text-[#f5f0e6] flex flex-col items-center justify-between select-none touch-pad ${
+        isCompactLandscape ? 'h-[100dvh] overflow-hidden p-1.5' : 'p-2 sm:p-4'
+      }`}
+    >
       {/* Top Unobtrusive Arcade HUD */}
-      <div className="w-full max-w-[1100px] flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-[#251f42]">
+      <div
+        className={`w-full max-w-[1100px] flex flex-wrap items-center justify-between gap-2 border-b border-[#251f42] ${
+          isCompactLandscape ? 'pb-1' : 'pb-2'
+        }`}
+      >
         {/* Players Status */}
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {hud?.players.map((p) => {
             const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
             const enPct = Math.max(0, Math.min(100, (p.energy / p.maxEnergy) * 100));
@@ -109,20 +222,24 @@ export function GameCanvas({
             return (
               <div
                 key={p.slot}
-                className="flex items-center gap-3 bg-[#151129] border border-[#2f2854] rounded-lg px-3 py-2"
+                className={`flex items-center gap-2 bg-[#151129] border border-[#2f2854] rounded-lg ${
+                  isCompactLandscape ? 'px-2 py-1' : 'px-2.5 py-1.5 sm:px-3 sm:py-2'
+                }`}
               >
                 <div>
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex items-center gap-1.5 text-[11px] sm:text-xs">
                     <span className={p.slot === 1 ? 'font-bold text-amber-400' : 'font-bold text-sky-400'}>
                       P{p.slot}
                     </span>
-                    <span className="font-pixel text-sm text-white">{p.heroName}</span>
+                    <span className="font-pixel text-xs sm:text-sm text-white truncate max-w-[84px] sm:max-w-none">
+                      {p.heroName}
+                    </span>
                     <span className="text-slate-500">·</span>
                     <span
-                      className="font-mono-num font-bold text-[11px]"
+                      className="font-mono-num font-bold text-[10px] sm:text-[11px]"
                       style={{ color: pitchInfo.color }}
                     >
-                      TON: {pitchInfo.short}
+                      {pitchInfo.short}
                     </span>
                     {p.combo >= 2 && (
                       <>
@@ -141,15 +258,15 @@ export function GameCanvas({
                   </div>
 
                   {/* HP & Energy bars */}
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <div className="w-28 sm:w-32">
-                      <div className="flex justify-between text-[10px] font-mono-num text-slate-300 mb-0.5">
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="w-20 sm:w-32">
+                      <div className="flex justify-between text-[9px] sm:text-[10px] font-mono-num text-slate-300 mb-0.5">
                         <span>HP</span>
                         <span>
-                          {p.alive ? `${Math.ceil(p.hp)}/${p.maxHp}` : `BIS za ${p.respawnTimer}s`}
+                          {p.alive ? `${Math.ceil(p.hp)}/${p.maxHp}` : `BIS ${p.respawnTimer}s`}
                         </span>
                       </div>
-                      <div className="h-2 bg-[#251f42] rounded-xs overflow-hidden">
+                      <div className="h-1.5 sm:h-2 bg-[#251f42] rounded-xs overflow-hidden">
                         <div
                           className="h-full bg-emerald-400 transition-all duration-100"
                           style={{ width: `${hpPct}%` }}
@@ -157,18 +274,18 @@ export function GameCanvas({
                       </div>
                     </div>
 
-                    <div className="w-28 sm:w-32">
-                      <div className="flex justify-between text-[10px] font-mono-num text-slate-300 mb-0.5">
-                        <span>
+                    <div className="w-20 sm:w-32">
+                      <div className="flex justify-between text-[9px] sm:text-[10px] font-mono-num text-slate-300 mb-0.5">
+                        <span className="truncate">
                           {superReady
                             ? p.heroId === 'himen'
-                              ? 'FARFOLENIE GOTOWE!'
-                              : 'SUPER GOTOWY!'
+                              ? 'FARFOLENIE!'
+                              : 'SUPER!'
                             : 'ENERGIA'}
                         </span>
                         <span>{Math.floor(p.energy)}%</span>
                       </div>
-                      <div className="h-2 bg-[#251f42] rounded-xs overflow-hidden">
+                      <div className="h-1.5 sm:h-2 bg-[#251f42] rounded-xs overflow-hidden">
                         <div
                           className={`h-full transition-all duration-100 ${
                             superReady ? 'bg-amber-300' : 'bg-sky-400'
@@ -185,30 +302,42 @@ export function GameCanvas({
         </div>
 
         {/* Level, Score, Decibels & Controls */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4 ml-auto">
           <div className="text-right">
-            <div className="text-xs text-slate-400">
+            <div className="text-[10px] sm:text-xs text-slate-400 hidden sm:block">
               Etap {(hud?.levelIndex ?? levelIndex) + 1} · {hud?.levelName ?? ''}
             </div>
-            <div className="font-mono-num text-sm font-bold text-white flex items-center justify-end gap-3">
+            <div className="font-mono-num text-xs sm:text-sm font-bold text-white flex items-center justify-end gap-1.5 sm:gap-3">
               <span>{hud?.score ?? 0} pkt</span>
               <span className="text-slate-600">/</span>
               <span className="text-amber-400">+{hud?.decibelsEarned ?? 0} dB</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setShowTouchControls((v) => !v)}
+              aria-label="Przełącz przyciski dotykowe"
+              title={showTouchControls ? 'Ukryj przyciski dotykowe' : 'Pokaż przyciski dotykowe'}
+              className={`p-1.5 sm:p-2 rounded-lg border cursor-pointer transition-colors ${
+                showTouchControls
+                  ? 'bg-amber-500/20 border-amber-400 text-amber-300'
+                  : 'bg-[#191533] hover:bg-[#26204a] border-[#312a59] text-slate-300'
+              }`}
+            >
+              <Gamepad2 className="w-4 h-4" />
+            </button>
             <button
               onClick={handleToggleMute}
               aria-label={muted ? 'Włącz dźwięk' : 'Wycisz dźwięk'}
-              className="p-2 rounded-lg bg-[#191533] hover:bg-[#26204a] border border-[#312a59] text-slate-200 cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-lg bg-[#191533] hover:bg-[#26204a] border border-[#312a59] text-slate-200 cursor-pointer"
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
             <button
               onClick={handleTogglePause}
               aria-label={hud?.paused ? 'Wznów' : 'Pauza'}
-              className="p-2 rounded-lg bg-[#191533] hover:bg-[#26204a] border border-[#312a59] text-slate-200 cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-lg bg-[#191533] hover:bg-[#26204a] border border-[#312a59] text-slate-200 cursor-pointer"
             >
               {hud?.paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
             </button>
@@ -216,31 +345,35 @@ export function GameCanvas({
         </div>
       </div>
 
-      {/* Main 16:9 Pixel Canvas Container */}
-      <div className="relative w-full max-w-[1100px] my-2 aspect-video bg-black border-2 border-[#352e5c] rounded-lg overflow-hidden shadow-2xl">
+      {/* Main 16:9 Adaptive Pixel Canvas Container */}
+      <div
+        className={`relative w-full max-w-[1100px] aspect-video bg-black border-2 border-[#352e5c] rounded-lg overflow-hidden shadow-2xl ${
+          isCompactLandscape ? 'flex-1 min-h-0 max-h-[calc(100dvh-74px)] w-auto my-1' : 'my-1.5 sm:my-2'
+        }`}
+      >
         <canvas
           ref={canvasRef}
-          width={CANVAS_W}
-          height={CANVAS_H}
+          width={Math.round(WORLD_W * initialScale)}
+          height={Math.round(WORLD_H * initialScale)}
           className="pixel-canvas w-full h-full block"
         />
 
-        {/* Boss HP Overlay (clean top-center inside canvas when boss is active) */}
+        {/* Boss HP Overlay */}
         {hud?.boss && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[min(520px,90%)] bg-[#0f0c1f]/90 border-2 border-rose-500/80 rounded-lg px-4 py-2 pointer-events-none">
-            <div className="flex items-center justify-between text-xs mb-1">
-              <div className="flex items-center gap-2">
-                <span className="font-pixel text-base text-amber-300">{hud.boss.name}</span>
-                <span className="text-slate-400 hidden sm:inline">· {hud.boss.title}</span>
+          <div className="absolute top-2 sm:top-3 left-1/2 -translate-x-1/2 w-[min(520px,92%)] bg-[#0f0c1f]/90 border-2 border-rose-500/80 rounded-lg px-3 py-1.5 sm:px-4 sm:py-2 pointer-events-none">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs mb-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-pixel text-sm sm:text-base text-amber-300 truncate">{hud.boss.name}</span>
+                <span className="text-slate-400 hidden md:inline truncate">· {hud.boss.title}</span>
               </div>
               <span
-                className="font-mono-num font-bold text-xs"
+                className="font-mono-num font-bold text-[11px] sm:text-xs shrink-0 ml-2"
                 style={{ color: PITCH_LABELS[hud.boss.weakPitch].color }}
               >
                 Słaby ton: {PITCH_LABELS[hud.boss.weakPitch].short}
               </span>
             </div>
-            <div className="h-3 bg-[#241c3d] rounded-xs overflow-hidden">
+            <div className="h-2 sm:h-3 bg-[#241c3d] rounded-xs overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-rose-600 to-amber-400 transition-all duration-100"
                 style={{ width: `${Math.max(0, (hud.boss.hp / hud.boss.maxHp) * 100)}%` }}
@@ -251,20 +384,143 @@ export function GameCanvas({
 
         {/* Boss Entrance Warning Banner */}
         {hud?.bossWarning && hud.boss && (
-          <div className="absolute inset-x-0 top-1/3 flex flex-col items-center justify-center bg-[#090712]/80 py-4 border-y-2 border-amber-400 pointer-events-none">
-            <div className="font-pixel text-xs tracking-widest text-rose-400">UWAGA! NADCHODZI BOSS!</div>
-            <div className="font-pixel text-3xl sm:text-4xl text-amber-300 mt-1">{hud.boss.name}</div>
-            <div className="text-xs text-slate-300 mt-1">{hud.boss.title}</div>
+          <div className="absolute inset-x-0 top-1/3 flex flex-col items-center justify-center bg-[#090712]/80 py-3 sm:py-4 border-y-2 border-amber-400 pointer-events-none">
+            <div className="font-pixel text-[10px] sm:text-xs tracking-widest text-rose-400">
+              UWAGA! NADCHODZI BOSS!
+            </div>
+            <div className="font-pixel text-2xl sm:text-4xl text-amber-300 mt-0.5 text-center px-4">
+              {hud.boss.name}
+            </div>
+            <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5 text-center px-4">
+              {hud.boss.title}
+            </div>
+          </div>
+        )}
+
+        {/* Landscape Phone Overlay Controls (transparent ergonomic corners over stage!) */}
+        {showTouchControls && isCompactLandscape && !hud?.paused && (
+          <div className="absolute inset-x-2 bottom-2 flex items-end justify-between pointer-events-none">
+            {/* Left Overlay Cluster: D-pad + Pitch */}
+            <div className="flex flex-col gap-1.5 pointer-events-auto">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  {...bindTouchButton('KeyQ')}
+                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold backdrop-blur-xs touch-pad ${
+                    activeButtons.KeyQ
+                      ? 'bg-amber-400 text-slate-950 border-amber-200'
+                      : 'bg-[#120e24]/80 border-[#4b427d] text-slate-200'
+                  }`}
+                >
+                  TON −
+                </button>
+                <button
+                  type="button"
+                  {...bindTouchButton('KeyR')}
+                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold backdrop-blur-xs touch-pad ${
+                    activeButtons.KeyR
+                      ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                      : 'bg-[#120e24]/80 border-[#4b427d] text-emerald-300'
+                  }`}
+                >
+                  STRÓJ
+                </button>
+                <button
+                  type="button"
+                  {...bindTouchButton('KeyE')}
+                  className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold backdrop-blur-xs touch-pad ${
+                    activeButtons.KeyE
+                      ? 'bg-amber-400 text-slate-950 border-amber-200'
+                      : 'bg-[#120e24]/80 border-[#4b427d] text-slate-200'
+                  }`}
+                >
+                  TON +
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="W lewo"
+                  {...bindTouchButton('KeyA')}
+                  className={`w-14 h-12 rounded-xl border-2 flex items-center justify-center backdrop-blur-xs touch-pad ${
+                    activeButtons.KeyA
+                      ? 'bg-amber-400/90 border-amber-200 text-slate-950 scale-95'
+                      : 'bg-[#151129]/75 border-[#4b427d] text-white'
+                  }`}
+                >
+                  <ArrowLeft className="w-6 h-6" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="W prawo"
+                  {...bindTouchButton('KeyD')}
+                  className={`w-14 h-12 rounded-xl border-2 flex items-center justify-center backdrop-blur-xs touch-pad ${
+                    activeButtons.KeyD
+                      ? 'bg-amber-400/90 border-amber-200 text-slate-950 scale-95'
+                      : 'bg-[#151129]/75 border-[#4b427d] text-white'
+                  }`}
+                >
+                  <ArrowRight className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+
+            {/* Right Overlay Cluster: Super, Attack, Jump */}
+            <div className="flex items-end gap-2 pointer-events-auto">
+              <button
+                type="button"
+                aria-label={superLabel}
+                {...bindTouchButton('KeyG')}
+                className={`h-12 px-3 rounded-xl border-2 flex flex-col items-center justify-center backdrop-blur-xs touch-pad ${
+                  p1SuperReady
+                    ? activeButtons.KeyG
+                      ? 'bg-amber-300 border-white text-slate-950 scale-95'
+                      : 'bg-amber-500/90 border-amber-200 text-slate-950 shadow-lg shadow-amber-500/30'
+                    : 'bg-[#151129]/65 border-[#383063] text-slate-400'
+                }`}
+              >
+                <Flame className="w-4 h-4" />
+                <span className="font-pixel text-[9px] leading-none mt-0.5">{superLabel}</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Atak dźwiękowy"
+                {...bindTouchButton('KeyF')}
+                className={`w-16 h-14 rounded-xl border-2 flex flex-col items-center justify-center backdrop-blur-xs touch-pad ${
+                  activeButtons.KeyF
+                    ? 'bg-amber-400 border-amber-100 text-slate-950 scale-95'
+                    : 'bg-amber-500/85 border-amber-300 text-slate-950'
+                }`}
+              >
+                <Music className="w-5 h-5" />
+                <span className="font-pixel text-[10px] leading-none mt-0.5">ATAK</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Skok"
+                {...bindTouchButton('KeyW')}
+                className={`w-14 h-14 rounded-xl border-2 flex flex-col items-center justify-center backdrop-blur-xs touch-pad ${
+                  activeButtons.KeyW
+                    ? 'bg-sky-300 border-white text-slate-950 scale-95'
+                    : 'bg-sky-500/85 border-sky-300 text-slate-950'
+                }`}
+              >
+                <ArrowUp className="w-5 h-5" />
+                <span className="font-pixel text-[10px] leading-none mt-0.5">SKOK</span>
+              </button>
+            </div>
           </div>
         )}
 
         {/* Pause Menu Overlay */}
         {hud?.paused && (
-          <div className="absolute inset-0 bg-[#090712]/82 backdrop-blur-[2px] flex items-center justify-center p-4">
-            <div className="arcade-panel rounded-xl p-6 w-full max-w-sm text-center">
-              <h2 className="font-pixel text-3xl text-amber-300">Pauza</h2>
-              <p className="text-sm text-slate-400 mt-1">Chwila na złapanie oddechu do suzafonu.</p>
-              <div className="mt-6 flex flex-col gap-2.5">
+          <div className="absolute inset-0 bg-[#090712]/82 backdrop-blur-[2px] flex items-center justify-center p-4 z-20">
+            <div className="arcade-panel rounded-xl p-5 sm:p-6 w-full max-w-sm text-center">
+              <h2 className="font-pixel text-2xl sm:text-3xl text-amber-300">Pauza</h2>
+              <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                Chwila na złapanie oddechu do suzafonu.
+              </p>
+              <div className="mt-5 flex flex-col gap-2">
                 <button
                   onClick={handleTogglePause}
                   className="w-full py-2.5 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold arcade-btn cursor-pointer inline-flex items-center justify-center gap-2"
@@ -292,27 +548,31 @@ export function GameCanvas({
         )}
       </div>
 
-      {/* Bottom Live Rhythm & Pitch Bar + Crisp Controls Reference */}
-      <div className="w-full max-w-[1100px] flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+      {/* Bottom Live Rhythm & Pitch Bar + Desktop Controls Reference */}
+      <div className="w-full max-w-[1100px] flex flex-col sm:flex-row items-center justify-between gap-2 pt-0.5">
         {/* Live Beat Synchronizer Bar */}
-        <div className="flex items-center gap-4 bg-[#141029] border border-[#2f2854] rounded-lg px-4 py-2 w-full sm:w-auto sm:min-w-[420px]">
+        <div
+          className={`flex items-center gap-3 bg-[#141029] border border-[#2f2854] rounded-lg px-3 w-full sm:w-auto sm:min-w-[420px] ${
+            isCompactLandscape ? 'py-1' : 'py-1.5 sm:py-2'
+          }`}
+        >
           <div className="shrink-0">
-            <div className="text-[11px] text-slate-400">Rytm ({hud?.bpm ?? 120} BPM)</div>
+            <div className="text-[10px] sm:text-[11px] text-slate-400">
+              Rytm ({hud?.bpm ?? 120} BPM)
+            </div>
             <div
-              className="font-pixel text-sm font-bold"
+              className="font-pixel text-xs sm:text-sm font-bold leading-tight"
               style={{ color: targetPitchInfo.color }}
             >
               Nuta: {targetPitchInfo.short}
             </div>
           </div>
 
-          <div className="relative flex-1 h-8 bg-[#0b0917] border border-[#2a234c] rounded overflow-hidden">
-            {/* Musical staff lines */}
+          <div className="relative flex-1 h-7 sm:h-8 bg-[#0b0917] border border-[#2a234c] rounded overflow-hidden">
             <div className="absolute inset-x-0 top-1/4 h-px bg-white/10" />
             <div className="absolute inset-x-0 top-1/2 h-px bg-white/15" />
             <div className="absolute inset-x-0 top-3/4 h-px bg-white/10" />
 
-            {/* Center Sweet Spot */}
             <div
               className={`absolute left-1/2 top-0 bottom-0 w-9 -translate-x-1/2 border-x-2 transition-colors ${
                 onBeatGlow
@@ -321,7 +581,6 @@ export function GameCanvas({
               }`}
             />
 
-            {/* Converging Left & Right Beat Bars */}
             <div
               className="absolute top-1 bottom-1 w-2 rounded-xs"
               style={{
@@ -341,18 +600,151 @@ export function GameCanvas({
           </div>
         </div>
 
-        {/* Concise Controls Legend */}
-        <div className="text-xs text-slate-400 flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-1 font-mono-num">
-          <span>
-            <strong className="text-amber-300">P1:</strong> A/D ruch · W skok · F/Spacja atak · G/Shift SUPER · Q/E/R ton
-          </span>
-          {coopEnabled && (
+        {/* Desktop Keyboard Legend (hidden when touch controls are shown on phones) */}
+        {!showTouchControls && (
+          <div className="text-xs text-slate-400 flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-1 font-mono-num">
             <span>
-              <strong className="text-sky-300">P2:</strong> ←/→ ruch · ↑ skok · K atak · L SUPER · I/O/P ton
+              <strong className="text-amber-300">P1:</strong> A/D ruch · W skok · F/Spacja atak · G/Shift SUPER · Q/E/R ton
             </span>
-          )}
-        </div>
+            {coopEnabled && (
+              <span>
+                <strong className="text-sky-300">P2:</strong> ←/→ ruch · ↑ skok · K atak · L SUPER · I/O/P ton
+              </span>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Dedicated Portrait / Tablet Mobile Arcade Gamepad Deck */}
+      {showTouchControls && !isCompactLandscape && (
+        <div className="w-full max-w-[1100px] mt-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-[#251f42] touch-pad">
+          {/* Pitch / Harmony Strip */}
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="text-slate-400">Twój ton:</span>
+              <span className="font-pixel text-sm font-bold" style={{ color: p1PitchInfo.color }}>
+                {p1PitchInfo.short}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                {...bindTouchButton('KeyQ')}
+                className={`px-3 py-2 rounded-lg border text-xs font-bold touch-pad ${
+                  activeButtons.KeyQ
+                    ? 'bg-amber-400 text-slate-950 border-amber-200'
+                    : 'bg-[#191533] border-[#3a3266] text-slate-200'
+                }`}
+              >
+                TON −
+              </button>
+              <button
+                type="button"
+                {...bindTouchButton('KeyR')}
+                className={`px-3 py-2 rounded-lg border text-xs font-bold touch-pad ${
+                  activeButtons.KeyR
+                    ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                    : 'bg-[#14262b] border-emerald-500/50 text-emerald-300'
+                }`}
+              >
+                STRÓJ DO NUTY
+              </button>
+              <button
+                type="button"
+                {...bindTouchButton('KeyE')}
+                className={`px-3 py-2 rounded-lg border text-xs font-bold touch-pad ${
+                  activeButtons.KeyE
+                    ? 'bg-amber-400 text-slate-950 border-amber-200'
+                    : 'bg-[#191533] border-[#3a3266] text-slate-200'
+                }`}
+              >
+                TON +
+              </button>
+            </div>
+          </div>
+
+          {/* Main Left/Right Thumb Controls */}
+          <div className="flex items-center justify-between gap-3">
+            {/* Left Thumb: Movement D-Pad */}
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                aria-label="Ruch w lewo"
+                {...bindTouchButton('KeyA')}
+                className={`w-16 h-16 sm:w-20 sm:h-16 rounded-2xl border-2 flex items-center justify-center arcade-btn touch-pad ${
+                  activeButtons.KeyA
+                    ? 'bg-amber-400 border-amber-200 text-slate-950 translate-y-0.5'
+                    : 'bg-[#1b1636] border-[#423873] text-white'
+                }`}
+              >
+                <ArrowLeft className="w-8 h-8" />
+              </button>
+              <button
+                type="button"
+                aria-label="Ruch w prawo"
+                {...bindTouchButton('KeyD')}
+                className={`w-16 h-16 sm:w-20 sm:h-16 rounded-2xl border-2 flex items-center justify-center arcade-btn touch-pad ${
+                  activeButtons.KeyD
+                    ? 'bg-amber-400 border-amber-200 text-slate-950 translate-y-0.5'
+                    : 'bg-[#1b1636] border-[#423873] text-white'
+                }`}
+              >
+                <ArrowRight className="w-8 h-8" />
+              </button>
+            </div>
+
+            {/* Right Thumb: Super + Attack + Jump */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label={superLabel}
+                {...bindTouchButton('KeyG')}
+                className={`h-16 px-3 sm:px-4 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn touch-pad ${
+                  p1SuperReady
+                    ? activeButtons.KeyG
+                      ? 'bg-amber-300 border-white text-slate-950 translate-y-0.5'
+                      : 'bg-gradient-to-b from-amber-400 to-orange-500 border-amber-200 text-slate-950 shadow-lg shadow-amber-500/25'
+                    : 'bg-[#17132c] border-[#312954] text-slate-400'
+                }`}
+              >
+                <Zap className="w-5 h-5" />
+                <span className="font-pixel text-[10px] sm:text-xs leading-none mt-1">
+                  {p1SuperReady ? superLabel : `${Math.floor(p1Hud?.energy ?? 0)}%`}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Atak falą dźwiękową"
+                {...bindTouchButton('KeyF')}
+                className={`w-16 h-16 sm:w-20 sm:h-16 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn touch-pad ${
+                  activeButtons.KeyF
+                    ? 'bg-amber-300 border-white text-slate-950 translate-y-0.5'
+                    : 'bg-amber-500 border-amber-300 text-slate-950'
+                }`}
+              >
+                <Music className="w-6 h-6" />
+                <span className="font-pixel text-xs leading-none mt-1">ATAK</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Skok"
+                {...bindTouchButton('KeyW')}
+                className={`w-16 h-16 sm:w-20 sm:h-16 rounded-2xl border-2 flex flex-col items-center justify-center arcade-btn touch-pad ${
+                  activeButtons.KeyW
+                    ? 'bg-sky-300 border-white text-slate-950 translate-y-0.5'
+                    : 'bg-sky-400 border-sky-200 text-slate-950'
+                }`}
+              >
+                <ArrowUp className="w-6 h-6" />
+                <span className="font-pixel text-xs leading-none mt-1">SKOK</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

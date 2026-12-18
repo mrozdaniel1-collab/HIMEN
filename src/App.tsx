@@ -349,19 +349,19 @@ export default function App() {
 
     return (
       <div className="min-h-screen bg-[#0d0b1a] text-[#f5f0e6] flex flex-col">
-        <header className="border-b border-[#251f42] bg-[#131026] px-6 py-4">
-          <div className="max-w-6xl mx-auto flex items-center justify-between gap-6">
+        <header className="border-b border-[#251f42] bg-[#131026] px-4 sm:px-6 py-3.5 sm:py-4">
+          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 sm:gap-6">
             <button
               onClick={() => setScreen('TITLE_MENU')}
-              className="font-pixel text-xl text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap shrink-0"
+              className="font-pixel text-lg sm:text-xl text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap shrink-0"
             >
               HIMEN: Potęga Suzafonu
             </button>
 
-            <div className="flex items-center gap-1 p-1 bg-[#0d0b1a] border border-[#2f2854] rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-[#0d0b1a] border border-[#2f2854] rounded-lg order-3 sm:order-2 w-full sm:w-auto">
               <button
                 onClick={() => updateSettingsViaApi({ coopEnabled: false })}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial justify-center px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
                   !save.coopEnabled ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -370,7 +370,7 @@ export default function App() {
               </button>
               <button
                 onClick={() => updateSettingsViaApi({ coopEnabled: true })}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial justify-center px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
                   save.coopEnabled ? 'bg-sky-400 text-slate-950' : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -381,7 +381,7 @@ export default function App() {
 
             <button
               onClick={() => startLevel(selectedLevel)}
-              className="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold arcade-btn cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+              className="px-4 sm:px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold arcade-btn cursor-pointer inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 order-2 sm:order-3"
             >
               <Play className="w-4 h-4 fill-current" />
               Graj teraz
@@ -572,9 +572,9 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#0d0b1a] text-[#f5f0e6] flex flex-col">
       {/* Clean 3-Zone Top Bar */}
-      <header className="border-b border-[#251f42] bg-[#120f24]/95 px-6 py-4">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-8">
-          <span className="font-pixel text-xl text-amber-400 whitespace-nowrap shrink-0">
+      <header className="border-b border-[#251f42] bg-[#120f24]/95 px-4 sm:px-6 py-3.5 sm:py-4">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 sm:gap-8">
+          <span className="font-pixel text-lg sm:text-xl text-amber-400 whitespace-nowrap shrink-0">
             HIMEN: Potęga Suzafonu
           </span>
 
@@ -600,17 +600,26 @@ export default function App() {
             </button>
           </nav>
 
-          <button
-            onClick={() => startLevel(selectedLevel)}
-            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold arcade-btn cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Zagraj teraz
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={toggleMute}
+              aria-label={muted ? 'Włącz dźwięk' : 'Wycisz dźwięk'}
+              className="md:hidden p-2 rounded-lg bg-[#1d1838] border border-[#352e5c] text-slate-200 cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={() => startLevel(selectedLevel)}
+              className="px-3.5 sm:px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold arcade-btn cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Zagraj teraz
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Hero Stage Showcase */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8 flex flex-col justify-center gap-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col justify-center gap-6 sm:gap-8">
         {apiError && (
           <div className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-sm text-rose-200 flex items-center justify-between gap-4">
             <span>{apiError}</span>
@@ -624,42 +633,42 @@ export default function App() {
         )}
 
         <div className="relative rounded-2xl overflow-hidden border-2 border-[#352e5c] bg-[#151129] shadow-2xl">
-          <div className="relative aspect-[16/8.2] min-h-[340px] w-full">
+          <div className="relative min-h-[380px] sm:aspect-[16/8.2] w-full flex flex-col justify-end">
             {!bannerError ? (
               <img
                 src={BANNER_SRC}
                 alt="Rudowłosy Himen z wielkim białym suzafonem wysadzający falami dźwiękowymi armię muzyków dętych w stylu retro pixel art"
                 referrerPolicy="no-referrer"
                 onError={() => setBannerError(true)}
-                className="w-full h-full object-cover object-center pixel-canvas"
+                className="absolute inset-0 w-full h-full object-cover object-center pixel-canvas"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-indigo-950 via-purple-950 to-amber-950" />
+              <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-indigo-950 via-purple-950 to-amber-950" />
             )}
 
             {/* Measured Contrast Scrim */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b1a] via-[#0d0b1a]/65 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b1a]/90 via-[#0d0b1a]/45 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b1a] via-[#0d0b1a]/75 to-[#0d0b1a]/20" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0d0b1a]/92 via-[#0d0b1a]/50 to-transparent" />
 
             {/* Focal Title & Primary CTA */}
-            <div className="absolute inset-0 p-6 sm:p-10 flex flex-col justify-end max-w-2xl">
-              <div className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
-                4K Ultra Pixel Art (3840×2160) · 1P Solo / 2P Lokalny Co-op · Web API
+            <div className="relative z-10 p-5 sm:p-10 flex flex-col justify-end max-w-2xl">
+              <div className="text-[11px] sm:text-sm font-medium text-amber-300 tracking-wide">
+                Pixel Art 4K / Mobile HD · Sterowanie dotykowe i klawiatura · 1P Solo / 2P Co-op
               </div>
-              <h1 className="font-pixel text-4xl sm:text-6xl text-white leading-[1.05] mt-2 text-balance">
+              <h1 className="font-pixel text-3xl sm:text-6xl text-white leading-[1.05] mt-2 text-balance">
                 HIMEN: Potęga Suzafonu
               </h1>
-              <p className="text-sm sm:text-base text-slate-200 mt-3 max-w-xl leading-relaxed">
+              <p className="text-xs sm:text-base text-slate-200 mt-2.5 sm:mt-3 max-w-xl leading-relaxed">
                 Wciel się w rudowłosego Himena z białym suzafonem, przebij się przez zastępy
                 muzykujących Strażaków OSP i staw czoła Wójkom, Kapelmajstrowi Janowi oraz Pani
                 Dyrektor — z dedykowanym folkowym, sakralnym i disco podkładem!
               </p>
 
               {/* Mode Switcher + Single Dominant Primary CTA */}
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-5 sm:mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <button
                   onClick={() => startLevel(selectedLevel)}
-                  className="px-7 py-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-base arcade-btn cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
+                  className="w-full sm:w-auto px-6 sm:px-7 py-3 sm:py-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm sm:text-base arcade-btn cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <Play className="w-5 h-5 fill-current" />
                   Rozpocznij grę ({save.coopEnabled ? '2P Co-op' : '1P Solo'})
@@ -667,14 +676,14 @@ export default function App() {
 
                 <button
                   onClick={() => setScreen('HERO_SELECT')}
-                  className="px-5 py-3.5 rounded-lg bg-[#1d1838]/95 hover:bg-[#2a2352] border border-[#453b7a] text-white font-semibold text-sm cursor-pointer whitespace-nowrap"
+                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-3 sm:py-3.5 rounded-lg bg-[#1d1838]/95 hover:bg-[#2a2352] border border-[#453b7a] text-white font-semibold text-xs sm:text-sm cursor-pointer whitespace-nowrap text-center"
                 >
                   Wybierz muzyka i etap
                 </button>
 
                 <button
                   onClick={() => setScreen('CUSTOMIZE')}
-                  className="px-5 py-3.5 rounded-lg bg-[#1d1838]/95 hover:bg-[#2a2352] border border-[#453b7a] text-amber-200 font-semibold text-sm cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
+                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-3 sm:py-3.5 rounded-lg bg-[#1d1838]/95 hover:bg-[#2a2352] border border-[#453b7a] text-amber-200 font-semibold text-xs sm:text-sm cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <Sparkles className="w-4 h-4" />
                   Garderoba i Sprzęt
@@ -793,6 +802,10 @@ export default function App() {
           )}
         </section>
       </main>
+
+      <footer className="border-t border-[#251f42] bg-[#100d1f] px-4 sm:px-6 py-4 text-center text-xs text-slate-400">
+        Copyright © Daniel Mróz
+      </footer>
     </div>
   );
 }

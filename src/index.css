@@ -1,11 +1,20 @@
 @import "tailwindcss";
 
 @layer base {
+  html, body {
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     background-color: #0d0b1a;
     color: #f5f0e6;
     overflow-x: hidden;
+  }
+
+  button {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, .font-pixel {
@@ -21,6 +30,13 @@
 .pixel-canvas {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+.touch-pad {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .arcade-panel {

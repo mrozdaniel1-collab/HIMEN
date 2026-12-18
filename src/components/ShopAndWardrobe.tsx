@@ -49,8 +49,8 @@ export function ShopAndWardrobe({
 
   return (
     <div className="min-h-screen bg-[#0d0b1a] text-[#f5f0e6] flex flex-col">
-      <header className="border-b border-[#2b254a] bg-[#131026] px-6 py-4">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-6">
+      <header className="border-b border-[#2b254a] bg-[#131026] px-4 sm:px-6 py-3.5 sm:py-4">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 sm:gap-6">
           <button
             onClick={onBack}
             className="inline-flex items-center gap-2 text-sm font-medium text-amber-300 hover:text-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
@@ -59,10 +59,10 @@ export function ShopAndWardrobe({
             Powrót
           </button>
 
-          <div className="flex items-center gap-1 p-1 bg-[#0d0b1a] border border-[#2f2854] rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-[#0d0b1a] border border-[#2f2854] rounded-lg order-3 sm:order-2 w-full sm:w-auto">
             <button
               onClick={() => setTab('wardrobe')}
-              className={`px-4 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2 ${
+              className={`flex-1 sm:flex-initial justify-center px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 sm:gap-2 ${
                 tab === 'wardrobe'
                   ? 'bg-amber-500 text-slate-950 font-semibold'
                   : 'text-slate-300 hover:text-white'
@@ -73,7 +73,7 @@ export function ShopAndWardrobe({
             </button>
             <button
               onClick={() => setTab('upgrades')}
-              className={`px-4 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2 ${
+              className={`flex-1 sm:flex-initial justify-center px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 sm:gap-2 ${
                 tab === 'upgrades'
                   ? 'bg-amber-500 text-slate-950 font-semibold'
                   : 'text-slate-300 hover:text-white'
@@ -84,14 +84,14 @@ export function ShopAndWardrobe({
             </button>
           </div>
 
-          <div className="text-right shrink-0">
-            <div className="text-xs text-slate-400">Twoje Decybele</div>
-            <div className="font-mono-num text-lg font-bold text-amber-400">{save.decibels} dB</div>
+          <div className="text-right shrink-0 order-2 sm:order-3">
+            <div className="text-[11px] sm:text-xs text-slate-400">Twoje Decybele</div>
+            <div className="font-mono-num text-base sm:text-lg font-bold text-amber-400">{save.decibels} dB</div>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {tab === 'wardrobe' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Live Preview */}
